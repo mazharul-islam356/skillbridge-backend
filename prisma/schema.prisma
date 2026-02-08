@@ -13,19 +13,170 @@ datasource db {
   provider = "postgresql"
 }
 
-enum Role {
-  ADMIN
-  TUTOR
-  STUDENT
-} 
+//////////////////////
+// ENUMS
+//////////////////////
 
-model student {
-  id            String   @id @default(uuid())
-  name          String
-  email         String   @unique
-  password      String
-  role          Role     @default(STUDENT)
-  avatarstatus  Boolean  @default(true)
-  createdAt     DateTime @default(now())
+enum Role {
+  STUDENT
+  TUTOR
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  BANNED
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+//////////////////////
+// USER
+//////////////////////
+
+model Students {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role     @default(STUDENT)
+  status    UserStatus @default(ACTIVE)
+  createdAt DateTime @default(now())
+
+  tutorProfile   TutorProfile?
+  studentProfile StudentProfile?
+
+  tutorBookings   Booking[] @relation("TutorBookings")
+  studentBookings Booking[] @relation("StudentBookings")
+
+  tutorReviews   Review[] @relation("TutorReviews")
+  studentReviews Review[] @relation("StudentReviews")
+}
+
+//////////////////////
+// STUDENT PROFILE
+//////////////////////
+
+model StudentProfile {
+  id      String @id @default(uuid())
+  studentId  String @unique
+
+  gradeLevel String?
+  preferences String?
+
+  user Students @relation(fields: [studentId], references: [id], onDelete: Cascade)
+}
+
+//////////////////////
+// TUTOR PROFILE
+//////////////////////
+
+model TutorProfile {
+  id            String @id @default(uuid())
+  studentId        String @unique
+
+  bio           String?
+  pricePerHour  Float
+  experience    Int?
+  ratingAvg     Float  @default(0)
+  totalReviews  Int    @default(0)
+
+  user Students @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  categories TutorCategory[]
+  slots      AvailabilitySlot[]
+}
+
+//////////////////////
+// CATEGORY
+//////////////////////
+
+model Category {
+  id          String @id @default(uuid())
+  name        String @unique
+  description String?
+
+  tutors TutorCategory[]
+}
+
+//////////////////////
+// MANY TO MANY (Tutor <-> Category)
+//////////////////////
+
+model TutorCategory {
+  tutorId    String
+  categoryId String
+
+  tutor    TutorProfile @relation(fields: [tutorId], references: [id], onDelete: Cascade)
+  category Category     @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([tutorId, categoryId])
+}
+
+//////////////////////
+// AVAILABILITY SLOT
+//////////////////////
+
+model AvailabilitySlot {
+  id        String @id @default(uuid())
+  tutorId  String
+
+  date      DateTime
+  startTime DateTime
+  endTime   DateTime
+  isBooked  Boolean @default(false)
+
+  tutor TutorProfile @relation(fields: [tutorId], references: [id], onDelete: Cascade)
+
+  booking Booking?
+}
+
+//////////////////////
+// BOOKING
+//////////////////////
+
+model Booking {
+  id        String @id @default(uuid())
+
+  studentId String
+  tutorId   String
+  slotId    String @unique
+
+  status    BookingStatus @default(PENDING)
+  price     Float
+  createdAt DateTime @default(now())
+
+  student Students @relation("StudentBookings", fields: [studentId], references: [id])
+  tutor   Students @relation("TutorBookings", fields: [tutorId], references: [id])
+
+  slot AvailabilitySlot @relation(fields: [slotId], references: [id])
+
+  review Review?
+}
+
+//////////////////////
+// REVIEW
+//////////////////////
+
+model Review {
+  id        String @id @default(uuid())
+
+  bookingId String @unique
+  studentId String
+  tutorId   String
+
+  rating    Int
+  comment   String?
+  createdAt DateTime @default(now())
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  student Students @relation("StudentReviews", fields: [studentId], references: [id])
+  tutor   Students @relation("TutorReviews", fields: [tutorId], references: [id])
 }
 
